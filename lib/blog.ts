@@ -67,7 +67,14 @@ export function getBlogPosts(): BlogPost[] {
     return [];
   });
 
-  return posts.sort((a, b) => a.slug.localeCompare(b.slug));
+  return posts.sort((a, b) => {
+    const numA = parseInt(a.slug, 10);
+    const numB = parseInt(b.slug, 10);
+    if (!isNaN(numA) && !isNaN(numB)) {
+      return numB - numA;
+    }
+    return b.slug.localeCompare(a.slug, undefined, { numeric: true });
+  });
 }
 
 export function getBlogPost(slug: string): BlogPost | undefined {
