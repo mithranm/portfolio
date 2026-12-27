@@ -2,6 +2,12 @@
     "description": "These are some of the projects I have completed in Undergrad and Hackathons. Some are also just for learning/fun purposes.",
     "projects": [
         {
+            "file": "heavens-game.png",
+            "title": "Heaven's Game",
+            "url": "https://heavensga.me",
+            "description": "Original interactive story and game in production. Explore early character art and story teasers at heavensga.me."
+        },
+        {
             "file": "mt-presentation.png",
             "title": "Machine Translation Capstone",
             "url": "https://docs.google.com/presentation/d/1wCCqg3uhXbOWWcHWzE-vHjxtsrYBI0KxqZymQIGpXQQ/edit?usp=sharing",

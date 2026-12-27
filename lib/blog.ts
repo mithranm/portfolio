@@ -4,22 +4,65 @@ import path from "node:path";
 export type BlogPost = {
   slug: string;
   title: string;
+  date?: string;
+  excerpt: string;
+  coverImage?: string;
   content: string;
 };
 
 const blogDirectory = path.join(process.cwd(), "public", "blog");
 
-function getTitle(content: string, slug: string) {
+function stripHtml(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function getTitle(content: string, slug: string): string {
   const heading = content.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
   const documentTitle = content.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
-  const title = (heading?.[1] ?? documentTitle?.[1] ?? "")
-    .replace(/<[^>]+>/g, "")
-    .trim();
+  const title = stripHtml(heading?.[1] ?? documentTitle?.[1] ?? "");
 
   return title || slug.replace(/[-_]+/g, " ");
 }
 
-function resolveRelativeUrls(content: string, slug: string) {
+function getDate(content: string): string | undefined {
+  const match = content.match(/<h2\b[^>]*>([\s\S]*?)<\/h2>/i);
+  if (!match) return undefined;
+  const raw = stripHtml(match[1]);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const [year, month, day] = raw.split("-").map(Number);
+    const dt = new Date(Date.UTC(year, month - 1, day));
+    return dt.toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+  }
+  return undefined;
+}
+
+function getExcerpt(content: string): string {
+  const paragraphs = Array.from(content.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi))
+    .map((m) => stripHtml(m[1]))
+    .filter(Boolean);
+  const combined = paragraphs.slice(0, 2).join(" ");
+  if (combined.length <= 185) return combined;
+  return combined.slice(0, 182).replace(/\s+\S*$/, "") + "...";
+}
+
+function getFirstImage(content: string): string | undefined {
+  const match = content.match(/<img\b[^>]*\bsrc\s*=\s*(["'])(.*?)\1/i);
+  return match?.[2] || undefined;
+}
+
+function resolveRelativeUrls(content: string, slug: string): string {
   const baseUrl = new URL(`/blog/${encodeURIComponent(slug)}/`, "https://blog.local");
 
   return content.replace(
@@ -37,13 +80,26 @@ function resolveRelativeUrls(content: string, slug: string) {
   );
 }
 
+function cleanBodyHtml(content: string): string {
+  // Remove leading <h1> and leading date <h2> so the page header doesn't duplicate them
+  return content
+    .replace(/^\s*<h1\b[^>]*>[\s\S]*?<\/h1>\s*/i, "")
+    .replace(/^\s*<h2\b[^>]*>\s*\d{4}-\d{2}-\d{2}\s*<\/h2>\s*/i, "")
+    .replace(/^(?:\s*<br\s*\/?>\s*)+/i, "")
+    .trim();
+}
+
 function createPost(slug: string, contentPath: string): BlogPost {
-  const content = readFileSync(contentPath, "utf8");
+  const raw = readFileSync(contentPath, "utf8");
+  const resolved = resolveRelativeUrls(raw, slug);
 
   return {
     slug,
-    title: getTitle(content, slug),
-    content: resolveRelativeUrls(content, slug),
+    title: getTitle(resolved, slug),
+    date: getDate(resolved),
+    excerpt: getExcerpt(resolved),
+    coverImage: getFirstImage(resolved),
+    content: cleanBodyHtml(resolved),
   };
 }
 
